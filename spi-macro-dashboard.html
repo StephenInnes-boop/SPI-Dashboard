@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SPI Macro Risk Dashboard — Live Data | May 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f12;
+    --bg2: #13161b;
+    --bg3: #1a1e25;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #e8eaf0;
+    --text2: #8b90a0;
+    --text3: #555b6a;
+    --accent: #c8f542;
+    --accent2: #4cffd4;
+    --red: #ff5c5c;
+    --amber: #ffb340;
+    --green: #4cffd4;
+    --blue: #5cb8ff;
+    --font-mono: 'IBM Plex Mono', monospace;
+    --font-sans: 'IBM Plex Sans', sans-serif;
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* ── HEADER ── */
+  .site-header {
+    border-bottom: 1px solid var(--border);
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .site-header .brand {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .site-header .timestamp {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+  }
+  .live-dot {
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    margin-right: 6px;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* ── LAYOUT ── */
+  .container { max-width: 1060px; margin: 0 auto; padding: 32px 24px 48px; }
+
+  .page-title {
+    font-family: var(--font-mono);
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 4px;
+    letter-spacing: -0.01em;
+  }
+  .page-sub {
+    font-size: 13px;
+    color: var(--text2);
+    margin-bottom: 28px;
+    font-weight: 300;
+  }
+  .page-sub span {
+    color: var(--accent2);
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+
+  /* ── TABS ── */
+  .tabs { display: flex; gap: 2px; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
+  .tab {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 10px 18px;
+    border: none;
+    background: transparent;
+    color: var(--text3);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+    margin-bottom: -1px;
+  }
+  .tab:hover { color: var(--text2); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* ── METRIC GRID ── */
+  .metric-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 10px;
+    margin-bottom: 28px;
+  }
+  .metric-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    transition: border-color 0.15s;
+  }
+  .metric-card:hover { border-color: var(--border2); }
+  .metric-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 8px;
+  }
+  .metric-val {
+    font-family: var(--font-mono);
+    font-size: 20px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 4px;
+    letter-spacing: -0.02em;
+  }
+  .metric-chg {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    margin-bottom: 8px;
+  }
+  .up { color: var(--green); }
+  .dn { color: var(--red); }
+  .flat { color: var(--text3); }
+
+  .badge {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 7px;
+    border-radius: 3px;
+    font-weight: 500;
+  }
+  .badge-red { background: rgba(255,92,92,0.12); color: var(--red); border: 1px solid rgba(255,92,92,0.2); }
+  .badge-amber { background: rgba(255,179,64,0.12); color: var(--amber); border: 1px solid rgba(255,179,64,0.2); }
+  .badge-green { background: rgba(76,255,212,0.10); color: var(--green); border: 1px solid rgba(76,255,212,0.2); }
+  .badge-blue { background: rgba(92,184,255,0.10); color: var(--blue); border: 1px solid rgba(92,184,255,0.2); }
+  .badge-gray { background: rgba(255,255,255,0.05); color: var(--text3); border: 1px solid var(--border); }
+
+  /* ── CHART SECTION ── */
+  .section-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 12px;
+  }
+  .chart-box {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    margin-bottom: 28px;
+  }
+  .chart-legend {
+    display: flex; gap: 16px; flex-wrap: wrap;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text3);
+    margin-bottom: 14px;
+  }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 5px; vertical-align: middle; }
+
+  /* ── TABLE ── */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text3);
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    white-space: nowrap;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: var(--bg3); }
+  .asset-name { font-family: var(--font-mono); font-size: 12px; color: var(--text); }
+  td.signal { color: var(--text2); font-size: 11px; }
+
+  /* ── COMPARE TABLE ── */
+  .delta-up { background: rgba(76,255,212,0.10); color: var(--green); border: 1px solid rgba(76,255,212,0.2); font-family: var(--font-mono); font-size: 9px; padding: 3px 7px; border-radius: 3px; white-space: nowrap; }
+  .delta-dn { background: rgba(255,92,92,0.10); color: var(--red); border: 1px solid rgba(255,92,92,0.2); font-family: var(--font-mono); font-size: 9px; padding: 3px 7px; border-radius: 3px; white-space: nowrap; }
+
+  /* ── INSIGHT CARDS ── */
+  .insight-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+  }
+  .insight-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px 18px;
+    transition: border-color 0.15s;
+  }
+  .insight-card:hover { border-color: var(--border2); }
+  .insight-card-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--accent2);
+    margin-bottom: 8px;
+    letter-spacing: 0.04em;
+  }
+  .insight-card-body {
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.65;
+    font-weight: 300;
+  }
+
+  /* ── DISCLAIMER ── */
+  .disclaimer {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--text3);
+    letter-spacing: 0.06em;
+    margin-top: 32px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    line-height: 1.6;
+  }
+
+  /* ── HIDDEN ── */
+  .hidden { display: none; }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand"><span class="live-dot"></span>SPI Macro Risk Dashboard</div>
+  <div class="timestamp">DATA: INVESTING.COM / YAHOO FINANCE &nbsp;·&nbsp; 22–23 MAY 2026</div>
+</header>
+
+<div class="container">
+
+  <h1 class="page-title">Asia Open: Yields vs. Momentum</h1>
+  <p class="page-sub">
+    Rising yields are starting to crack the AI momentum machine &nbsp;·&nbsp;
+    <span>Powered by Axi Select</span>
+  </p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('overview')">Overview</button>
+    <button class="tab" onclick="showTab('table')">Full table</button>
+    <button class="tab" onclick="showTab('compare')">vs. Report</button>
+    <button class="tab" onclick="showTab('insights')">Takeaways</button>
+  </div>
+
+  <!-- ══ OVERVIEW ══ -->
+  <div id="tab-overview">
+    <div class="metric-grid">
+      <div class="metric-card">
+        <div class="metric-label">S&amp;P 500</div>
+        <div class="metric-val">7,446</div>
+        <div class="metric-chg up">+0.17%</div>
+        <span class="badge badge-amber">Downside skew</span>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Nasdaq</div>
+        <div class="metric-val">26,293</div>
+        <div class="metric-chg up">+0.09%</div>
+        <span class="badge badge-amber">AI crowding</span>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">WTI Crude</div>
+        <div class="metric-val">$98.22</div>
+        <div class="metric-chg up">+0.22%</div>
+        <span class="badge badge-amber">Supply fragile</span>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Brent Crude</div>
+        <div class="metric-val">$105.14</div>
+        <div class="metric-chg up">+0.20%</div>
+        <span class="badge badge-red">Extreme vol</span>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Gold</div>
+        <div class="metric-val">$4,529</div>
+        <div class="metric-chg dn">−0.34%</div>
+        <span class="badge badge-amber">Yield pressure</span>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">US 10Y Yield</div>
+        <div class="metric-val">4.573%</div>
+        <div class="metric-chg dn">−0.37%</div>
+        <span class="badge badge-red">High stress</span>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">US 30Y Yield</div>
+        <div class="metric-val">5.07%</div>
+        <div class="metric-chg dn">−0.80%</div>
+        <span class="badge badge-red">Elevated</span>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">VIX</div>
+        <div class="metric-val">16.76</div>
+        <div class="metric-chg dn">−3.90%</div>
+        <span class="badge badge-amber">Compressed</span>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">DXY</div>
+        <div class="metric-val">99.23</div>
+        <div class="metric-chg up">+0.13%</div>
+        <span class="badge badge-blue">Upside bias</span>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">USD/JPY</div>
+        <div class="metric-val">159.12</div>
+        <div class="metric-chg flat">+0.09%</div>
+        <span class="badge badge-red">Intervention risk</span>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Bitcoin</div>
+        <div class="metric-val">~$77k</div>
+        <div class="metric-chg dn">−2.2%</div>
+        <span class="badge badge-amber">Liquidity hit</span>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Silver</div>
+        <div class="metric-val">$76.70</div>
+        <div class="metric-chg dn">−0.42%</div>
+        <span class="badge badge-amber">Tracking gold</span>
+      </div>
+    </div>
+
+    <p class="section-label">Volatility stress by asset — current readings</p>
+    <div class="chart-box">
+      <div class="chart-legend">
+        <span><span class="legend-dot" style="background:#ff5c5c;"></span>Extreme / high stress (80+)</span>
+        <span><span class="legend-dot" style="background:#ffb340;"></span>Elevated (65–79)</span>
+        <span><span class="legend-dot" style="background:#5cb8ff;"></span>Moderate / directional (below 65)</span>
+      </div>
+      <div style="position:relative; height:280px;">
+        <canvas id="volChart" role="img" aria-label="Bar chart showing volatility stress scores by asset. US 10Y and Brent highest at 88 and 82.">
+          Stress scores: US 10Y 88, Brent 82, WTI 78, USD/JPY 76, Nasdaq 73, BTC 65, Gold 62, VIX 58, S&P 50, DXY 50.
+        </canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ FULL TABLE ══ -->
+  <div id="tab-table" class="hidden">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Asset</th>
+            <th>Live price</th>
+            <th>Day chg</th>
+            <th>Vol regime</th>
+            <th>Signal / asymmetry</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td class="asset-name">S&amp;P 500</td><td>7,445.72</td><td class="up">+0.17%</td><td><span class="badge badge-amber">Moderate rising</span></td><td class="signal">Downside skew building</td></tr>
+          <tr><td class="asset-name">Nasdaq</td><td>26,293.10</td><td class="up">+0.09%</td><td><span class="badge badge-amber">Elevated</span></td><td class="signal">AI crowding vulnerable</td></tr>
+          <tr><td class="asset-name">Dow Jones</td><td>50,285.66</td><td class="up">+0.55%</td><td><span class="badge badge-green">Stable</span></td><td class="signal">Value rotation benefit</td></tr>
+          <tr><td class="asset-name">WTI Crude</td><td>$98.22</td><td class="up">+0.22%</td><td><span class="badge badge-amber">Elevated</span></td><td class="signal">Supply fragility intact</td></tr>
+          <tr><td class="asset-name">Brent Crude</td><td>$105.14</td><td class="up">+0.20%</td><td><span class="badge badge-red">Extreme</span></td><td class="signal">Upside convexity dominant</td></tr>
+          <tr><td class="asset-name">Gold</td><td>$4,528.59</td><td class="dn">−0.34%</td><td><span class="badge badge-amber">Elevated</span></td><td class="signal">Real yield headwind</td></tr>
+          <tr><td class="asset-name">Silver</td><td>$76.70</td><td class="dn">−0.42%</td><td><span class="badge badge-amber">Elevated</span></td><td class="signal">Tracking gold weakness</td></tr>
+          <tr><td class="asset-name">US 10Y Yield</td><td>4.573%</td><td class="dn">−0.37%</td><td><span class="badge badge-red">High stress</span></td><td class="signal">Recent high 4.687%; upside risk</td></tr>
+          <tr><td class="asset-name">US 30Y Yield</td><td>5.07%</td><td class="dn">−0.80%</td><td><span class="badge badge-red">Elevated</span></td><td class="signal">Curve steepening pressure</td></tr>
+          <tr><td class="asset-name">DXY</td><td>99.23</td><td class="up">+0.13%</td><td><span class="badge badge-blue">Trending higher</span></td><td class="signal">Upside bias; tightening global conditions</td></tr>
+          <tr><td class="asset-name">USD/JPY</td><td>159.12</td><td class="flat">+0.09%</td><td><span class="badge badge-red">Elevated</span></td><td class="signal">Intervention tail risk above 160</td></tr>
+          <tr><td class="asset-name">VIX</td><td>16.76</td><td class="dn">−3.90%</td><td><span class="badge badge-amber">Compression</span></td><td class="signal">Deceptively calm; reawakening risk</td></tr>
+          <tr><td class="asset-name">Bitcoin</td><td>~$77,000</td><td class="dn">−2.2%</td><td><span class="badge badge-amber">Elevated</span></td><td class="signal">Liquidation wave; liquidity sensitive</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ══ VS REPORT ══ -->
+  <div id="tab-compare" class="hidden">
+    <p class="section-label">Current prices vs. report assumptions</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Asset</th>
+            <th>Report assumption</th>
+            <th>Live (May 23)</th>
+            <th>Delta</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td class="asset-name">WTI Crude</td><td class="signal">~$108</td><td>$98.22</td><td><span class="delta-dn">−$9.78 ↓ eased</span></td></tr>
+          <tr><td class="asset-name">Brent Crude</td><td class="signal">—</td><td>$105.14</td><td><span class="delta-dn">Still elevated ↑</span></td></tr>
+          <tr><td class="asset-name">Gold</td><td class="signal">~$4,500</td><td>$4,529</td><td><span class="delta-up">+$29 ↑ holding</span></td></tr>
+          <tr><td class="asset-name">S&amp;P 500</td><td class="signal">~7,400–7,500</td><td>7,446</td><td><span class="delta-up">In range ✓</span></td></tr>
+          <tr><td class="asset-name">Nasdaq</td><td class="signal">~21,000</td><td>26,293</td><td><span class="delta-dn">+25% above — crowding risk ↑↑</span></td></tr>
+          <tr><td class="asset-name">DXY</td><td class="signal">~99</td><td>99.23</td><td><span class="delta-up">In range ✓</span></td></tr>
+          <tr><td class="asset-name">USD/JPY</td><td class="signal">~158</td><td>159.12</td><td><span class="delta-dn">+1.12 — nearer intervention ↑</span></td></tr>
+          <tr><td class="asset-name">US 10Y Yield</td><td class="signal">~4.65%</td><td>4.573%</td><td><span class="delta-up">−7.7 bp slight pullback ↓</span></td></tr>
+          <tr><td class="asset-name">VIX</td><td class="signal">~17–18</td><td>16.76</td><td><span class="delta-up">Just below range ✓</span></td></tr>
+          <tr><td class="asset-name">Bitcoin</td><td class="signal">~$80k–$85k</td><td>~$77,000</td><td><span class="delta-dn">−$5–8k below range ↓</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ══ INSIGHTS ══ -->
+  <div id="tab-insights" class="hidden">
+    <div class="insight-grid">
+      <div class="insight-card">
+        <div class="insight-card-title">↓ WTI pulled back — but thesis intact</div>
+        <div class="insight-card-body">WTI has eased from the report's ~$108 to ~$98, but Brent remains above $105. Supply fragility is still valid — this looks more like temporary diplomatic-headline relief than a structural resolution. Upside convexity in crude remains elevated.</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-card-title">↑↑ Nasdaq far above report assumptions</div>
+        <div class="insight-card-body">The report priced Nasdaq at ~21,000. It is now trading near 26,293 — roughly 25% higher. This makes the AI crowding and downside asymmetry warning more acute, not less. The stretched positioning risk has grown considerably since the report was written.</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-card-title">~ Yields slightly lower — but 4.687% recent high</div>
+        <div class="insight-card-body">The 10Y sits at 4.573% vs the report's 4.65% assumption, but the 30-day high hit 4.687%. The higher-for-longer thesis remains unresolved. Any bounce from here re-pressures equities and carry trades simultaneously.</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-card-title">⚠ USD/JPY pressing toward intervention zone</div>
+        <div class="insight-card-body">USD/JPY touched 159.19 this week and sits at 159.12 — above the report's ~158 assumption and approaching 160, where BOJ intervention risk becomes acute. Softer domestic inflation has reduced near-term BoJ tightening pressure, letting the pair drift higher.</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-card-title">↓ Bitcoin under pressure — below report range</div>
+        <div class="insight-card-body">Bitcoin has slipped below the report's $80–85k range to ~$77k amid fresh liquidations. The liquidity-sensitive thesis is playing out as USD strengthens and yields stay elevated. Derivatives funding rates remain stressed.</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-card-title">~ Gold holding — yield headwind persists</div>
+        <div class="insight-card-body">Gold is marginally above the ~$4,500 assumption at $4,529, but down on the day. The regime-shift from geopolitical hedge to yield-battleground remains intact. Real yield pressure continues to cap upside, confirming the report's central thesis.</div>
+      </div>
+    </div>
+  </div>
+
+  <p class="disclaimer">
+    DATA SOURCES: INVESTING.COM · YAHOO FINANCE · TRADING ECONOMICS &nbsp;·&nbsp; 22–23 MAY 2026<br>
+    NOT FINANCIAL ADVICE. PRICES MAY BE DELAYED. FOR INFORMATIONAL PURPOSES ONLY.<br>
+    ANALYSIS: AXI SELECT / SPI MACRO
+  </p>
+
+</div>
+
+<script>
+  const isDark = true;
+  const labels = ['US 10Y', 'Brent', 'WTI', 'USD/JPY', 'Nasdaq', 'BTC', 'Gold', 'VIX', 'S&P', 'DXY'];
+  const scores = [88, 82, 78, 76, 73, 65, 62, 58, 50, 50];
+  const colors = scores.map(s => s >= 80 ? '#ff5c5c' : s >= 65 ? '#ffb340' : '#5cb8ff');
+
+  new Chart(document.getElementById('volChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Stress score',
+        data: scores,
+        backgroundColor: colors,
+        borderRadius: 3,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1a1e25',
+          borderColor: 'rgba(255,255,255,0.1)',
+          borderWidth: 1,
+          titleColor: '#8b90a0',
+          bodyColor: '#e8eaf0',
+          titleFont: { family: 'IBM Plex Mono', size: 10 },
+          bodyFont: { family: 'IBM Plex Mono', size: 12 },
+          callbacks: { label: ctx => ' Stress: ' + ctx.raw + '/100' }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: '#555b6a', font: { family: 'IBM Plex Mono', size: 10 }, autoSkip: false, maxRotation: 30 },
+          grid: { display: false },
+          border: { display: false }
+        },
+        y: {
+          min: 0, max: 100,
+          ticks: { color: '#555b6a', font: { family: 'IBM Plex Mono', size: 10 }, callback: v => v },
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          border: { display: false }
+        }
+      }
+    }
+  });
+
+  function showTab(id) {
+    ['overview','table','compare','insights'].forEach(t => {
+      document.getElementById('tab-' + t).classList.toggle('hidden', t !== id);
+    });
+    document.querySelectorAll('.tab').forEach((btn, i) => {
+      btn.classList.toggle('active', ['overview','table','compare','insights'][i] === id);
+    });
+  }
+</script>
+</body>
+</html>
